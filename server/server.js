@@ -18,8 +18,8 @@ mongoose
     app.set('io', io);
     startRecallScheduler();
     startVideoWorker();
-    server.listen(PORT, () => {
-      console.log(`Server running on port ${PORT} (REST + WebSocket)`);
+    server.listen(PORT, '0.0.0.0', () => {
+      console.log(`Server running on 0.0.0.0:${PORT} (REST + WebSocket)`);
       const base = process.env.RENDER_EXTERNAL_URL || `http://localhost:${PORT}`;
       const client = base.startsWith('https') ? https : http;
       setInterval(() => client.get(`${base}/healthz`).on('error', () => {}), 15000);
