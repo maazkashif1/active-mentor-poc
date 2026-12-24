@@ -30,8 +30,8 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex flex-1 items-center justify-center min-h-screen">
-      <div className="w-full max-w-sm px-6">
+    <div className="flex flex-1 items-center justify-center min-h-dvh">
+      <div className="w-full max-w-sm px-4 sm:px-6">
         <div className="mb-8 flex justify-center">
           <img src={logoImg.src} alt="Active Mentor" className="h-12 w-auto" />
         </div>
@@ -75,7 +75,7 @@ export default function LoginPage() {
 
         <p className="text-center text-white/30 text-sm mt-6">
           New to the portal?{' '}
-          <Link href="/signup" className="text-[#DA7235] hover:underline">Create an account</Link>
+          <Link href="/signup" className="inline-flex min-h-10 items-center text-[#DA7235] hover:underline lg:inline lg:min-h-0">Create an account</Link>
         </p>
       </div>
     </div>

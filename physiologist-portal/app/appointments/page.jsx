@@ -118,12 +118,12 @@ function AppointmentsInner() {
                     <Avatar name={s.patientId?.name || 'Unknown Patient'} size="sm" />
                     {s.patientId?.name || 'Unknown Patient'}
                   </span>
-                  <span role="cell" className="tabular-nums">{s.slotDate} at {s.slotTime}</span>
+                  <span role="cell" className="appt-date tabular-nums">{s.slotDate} at {s.slotTime}</span>
                   <span role="cell" className="program" title={s.complaints || undefined}>
                     {s.complaints || '—'}
                   </span>
-                  <span role="cell"><StatusPill status={s.status} /></span>
-                  <span role="cell" aria-hidden="true"><ChevronRightIcon size={16} /></span>
+                  <span role="cell" className="appt-status"><StatusPill status={s.status} /></span>
+                  <span role="cell" className="appt-open" aria-hidden="true"><ChevronRightIcon size={16} /></span>
                 </Link>
               ))}
             </div>

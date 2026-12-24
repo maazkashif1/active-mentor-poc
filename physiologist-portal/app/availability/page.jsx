@@ -280,7 +280,7 @@ function AvailabilityInner() {
                 </label>
               </div>
             </div>
-            <div className="flex flex-col items-end gap-2">
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:items-end">
               {success && <p className="form-success" role="status">{success}</p>}
               <button type="button" className="btn-copper" onClick={handleApply} disabled={applying}>
                 {applying ? 'Applying…' : 'Apply schedule'}
@@ -343,9 +343,9 @@ function AvailabilityInner() {
                           <span className="day-num">{day}</span>
                           {isToday && <span className="today-tag">Today</span>}
                           <span className="day-stats">
-                            <span className="day-stat"><i className="dot dot-sage" aria-hidden="true" />{avail} free</span>
+                            <span className="day-stat"><i className="dot dot-sage" aria-hidden="true" />{avail}<span className="day-word"> free</span></span>
                             {bookedN > 0 && (
-                              <span className="day-stat"><i className="dot dot-copper" aria-hidden="true" />{bookedN} booked</span>
+                              <span className="day-stat"><i className="dot dot-copper" aria-hidden="true" />{bookedN}<span className="day-word"> booked</span></span>
                             )}
                           </span>
                         </button>

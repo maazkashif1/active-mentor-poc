@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { clearToken, getUserName } from '../lib/api';
 import logoImg from '../logo.png';
+import MobileNav from './ui/MobileNav';
 
 const links = [
   { href: '/dashboard',     label: 'Dashboard' },
@@ -21,7 +22,9 @@ export default function Nav() {
   const isProfile = path.startsWith('/profile');
 
   return (
-    <nav className="flex items-center justify-between px-6 py-4 border-b border-white/10 bg-[#111113] sticky top-0 z-50">
+    <>
+    <MobileNav />
+    <nav className="hidden lg:flex items-center justify-between px-6 py-4 border-b border-white/10 bg-[#111113] sticky top-0 z-50">
       <div className="flex items-center">
         <img src={logoImg.src} alt="Active Mentor" className="h-10 w-auto" />
       </div>
@@ -64,5 +67,6 @@ export default function Nav() {
         </button>
       </div>
     </nav>
+    </>
   );
 }
