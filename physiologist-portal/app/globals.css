@@ -1056,6 +1056,14 @@ html:has(.nav-drawer[open]) { overflow: hidden; }
   cursor: not-allowed;
 }
 
+.form-area:disabled,
+.form-area:read-only {
+  background: rgba(255, 255, 255, 0.42);
+  color: var(--text);
+  cursor: default;
+  resize: none;
+}
+
 .form-area { min-height: 140px; resize: vertical; }
 
 .form-hint {

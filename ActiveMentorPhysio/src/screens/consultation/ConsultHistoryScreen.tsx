@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAppStore } from '../../stores/appStore';
+import { canJoinMeeting } from '../../utils/sessionJoin';
 
 type Props = { navigation: NativeStackNavigationProp<any> };
 
@@ -98,7 +99,7 @@ export default function ConsultHistoryScreen({ navigation }: Props) {
             <Text style={s.meta}>
               {item.slotDate} · {item.slotTime}
             </Text>
-            {item.meetingUrl && (item.status === 'pending' || item.status === 'active') ? (
+            {canJoinMeeting(item) ? (
               <Text style={s.action}>Join meeting →</Text>
             ) : item.status === 'pending' && !item.meetingUrl ? (
               <Text style={s.actionMuted}>Waiting for Meet link</Text>

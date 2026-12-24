@@ -5,6 +5,7 @@ const sessionSchema = new mongoose.Schema({
   physiologistId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   slotDate: { type: String, required: true },
   slotTime: { type: String, required: true },
+  duration: { type: Number, default: null }, // minutes; copied from the physio schedule at booking
   status: {
     type: String,
     enum: ['pending', 'active', 'summarised', 'approved', 'missed'],

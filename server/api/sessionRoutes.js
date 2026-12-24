@@ -9,6 +9,7 @@ const recallService = require('../services/recallService');
 const { watchBot } = require('../services/botWatcher');
 // Sadaan Attempt
 const { APP_TIMEZONE, slotToDate } = require('../services/timeService');
+const { canJoinMeeting, attachSlotWindow } = require('../services/sessionJoin');
 
 const router = express.Router();
 
@@ -72,6 +73,7 @@ router.post('/book', verifyToken, async (req, res) => {
       slotDate,
       slotTime,
       complaints,
+      duration: Number(physio.schedule?.duration) > 0 ? Number(physio.schedule.duration) : 30,
       // Sadaan Attempt
       scheduledStart: slotToDate(slotDate, slotTime),
     });
@@ -157,6 +159,7 @@ router.get('/physio', verifyToken, async (req, res) => {
       .populate('patientId', 'name email')
       .sort({ createdAt: -1 });
     await maybeActivate(sessions);
+    await attachSlotWindow(sessions);
     res.json(sessions);
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -169,21 +172,14 @@ router.get('/my', verifyToken, async (req, res) => {
       .populate('physiologistId', 'name email')
       .sort({ createdAt: -1 });
     await maybeActivate(sessions);
+    await attachSlotWindow(sessions);
     res.json(sessions);
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
 });
 
-// Sadaan Attempt
-// "Meeting started" trigger. Called when the physio (portal) or patient (app) presses
-// Start/Join. Makes sure the scribe bot is in — or on its way into — the Meet now.
-// The physio's explicit Start always sends the bot (no early limit — they decide when the
-// meeting starts). The patient's open-the-link trigger is limited to near the slot so a
-// patient poking at the link days early does not send a bot into an empty meeting.
-const PATIENT_START_EARLY_MS = 30 * 60 * 1000;
-const START_LATE_MS = 6 * 60 * 60 * 1000;
-
+// Start/Join. Allowed only during the booked slot, and only until the doctor ends the session.
 router.post('/:id/start', verifyToken, async (req, res) => {
   try {
     const session = await Session.findById(req.params.id);
@@ -197,39 +193,28 @@ router.post('/:id/start', verifyToken, async (req, res) => {
       return res.status(400).json({ message: 'This session has no Meet link', recallStatus: session.recallStatus });
     }
 
-    // Sessions booked before scheduledStart existed.
-    if (!session.scheduledStart) session.scheduledStart = scheduledAt(session);
+    await attachSlotWindow(session);
 
     const isPhysio = uid === String(session.physiologistId);
-    // Approved = signed off: the Meet can still be opened, but the scribe never rejoins.
-    if (session.status === 'approved') {
-      return res.json({ started: false, reason: 'approved', meetingUrl: session.meetingUrl, recallStatus: session.recallStatus });
+    if (!canJoinMeeting(session)) {
+      const reason = session.status === 'approved' ? 'approved'
+        : session.endedAt ? 'session_ended'
+        : ['summarised', 'missed'].includes(session.status) ? 'session_closed'
+        : 'outside_session_window';
+      return res.json({ started: false, reason, meetingUrl: session.meetingUrl, recallStatus: session.recallStatus });
     }
     // Only the physio can resume a session that has already been recorded.
     const hasRecording = !!session.transcriptText || (session.recordings || []).length > 0;
     if (hasRecording && !isPhysio) {
       return res.json({ started: false, reason: 'already_recorded', meetingUrl: session.meetingUrl, recallStatus: session.recallStatus });
     }
-    const offset = Date.now() - session.scheduledStart.getTime();
-    if ((!isPhysio && offset < -PATIENT_START_EARLY_MS) || offset > START_LATE_MS) {
-      return res.json({ started: false, reason: 'outside_session_window', meetingUrl: session.meetingUrl, recallStatus: session.recallStatus });
-    }
 
     if (session.status === 'pending') session.status = 'active';
     if (!session.startedAt) session.startedAt = new Date();
-    // Starting again after "End session" (physio only) re-opens the session for a new bot.
-    if (session.endedAt) {
-      if (!isPhysio) return res.json({ started: false, reason: 'session_ended', meetingUrl: session.meetingUrl, recallStatus: session.recallStatus });
-      session.endedAt = null;
-    }
-    // Resuming a recorded (not yet approved) session: it is live again until ended.
-    const resuming = isPhysio && hasRecording;
-    if (resuming && session.status === 'summarised') session.status = 'active';
     await session.save();
-    if (resuming) console.log(`[start] session=${session._id} resumed by physio`);
 
-    // An explicit start (or resume) gives a fresh attempt budget if earlier bots gave up.
-    const retryable = resuming || ['failed', 'needs_retry', 'create_failed'].includes(session.recallStatus);
+    // An explicit start gives a fresh attempt budget if earlier bots gave up.
+    const retryable = ['failed', 'needs_retry', 'create_failed'].includes(session.recallStatus);
     if (session.recallStatus === 'failed') {
       await Session.updateOne({ _id: session._id }, { recallStatus: 'needs_retry' });
     }
@@ -288,6 +273,7 @@ router.get('/:id', verifyToken, async (req, res) => {
       .populate('physiologistId', 'name email');
     if (!session) return res.status(404).json({ message: 'Session not found' });
     await maybeActivate([session]);
+    await attachSlotWindow(session);
     res.json(session);
   } catch (err) {
     res.status(500).json({ message: err.message });

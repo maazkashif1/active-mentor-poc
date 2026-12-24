@@ -14,6 +14,7 @@ import {
   AlertIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, MessageIcon, PulseIcon, UserIcon, CalendarIcon,
 } from '../../../components/ui/Icons';
 import { api, getToken } from '../../../lib/api';
+import { canJoinMeeting } from '../../../lib/sessionJoin';
 
 const SOAP_LABELS = [
   { key: 'S', label: 'Subjective', hint: 'Patient-reported symptoms, pain level, history…' },
@@ -237,38 +238,28 @@ export default function SessionPage() {
   const [pendingSummary, setPendingSummary] = useState(null); // regenerated summary the physio hasn't loaded yet
   const lastAiSummary = useRef(null);
 
-  // Sadaan Attempt — "meeting started" trigger: opens Meet immediately (so the popup isn't
-  // blocked) and asks the server to send the scribe bot into the call right now.
-  // A recorded (not yet approved) session can be resumed: the scribe rejoins and the new
-  // part is added to the transcript. Approved sessions only reopen the Meet.
+  // Opens Meet immediately (so the popup isn't blocked) and asks the server to send the scribe.
   function startSession() {
-    if (!session?.meetingUrl) return;
-    const isApproved = session.status === 'approved';
-    const isResume = !isApproved && !!session.transcriptText && session.status !== 'active';
-    if (isResume && !window.confirm('Resume this session? The scribe will rejoin the meeting and the new part of the conversation will be added to the transcript and summary.')) return;
+    if (!canJoinMeeting(session)) return;
     window.open(session.meetingUrl, '_blank', 'noopener,noreferrer');
-    if (isApproved) {
-      setInfo('This session is approved and closed, so the scribe will not join. Book a follow-up for a new consultation.');
-      return;
-    }
     setStarting(true); setError(''); setInfo('');
     api.post(`/api/sessions/${id}/start`, {})
       .then(r => {
         if (r.started === false) {
           const messages = {
             outside_session_window: 'The scribe was not started: this session is outside its time window.',
-            approved: 'This session is approved and closed, so the scribe will not join.',
+            approved: 'This session is approved and closed, so the meeting cannot be rejoined.',
+            session_ended: 'This session has already ended, so the meeting cannot be rejoined.',
+            session_closed: 'This consultation is finished, so the meeting cannot be rejoined.',
           };
           setError(messages[r.reason] || 'The scribe was not started.');
-        } else if (isResume) {
-          setInfo('Session resumed — admit the scribe in Google Meet. Press End session when you are done; the summary will be regenerated from the full conversation.');
         }
         return r;
       })
       .then(r => setSession(prev => prev && ({
         ...prev,
         status: r.started === false ? prev.status : 'active',
-        endedAt: r.started === false ? prev.endedAt : null,
+        endedAt: prev.endedAt,
         recallStatus: r.recallStatus ?? prev.recallStatus,
         recallError: r.recallError ?? prev.recallError,
       })))
@@ -468,15 +459,10 @@ export default function SessionPage() {
       ? (followUpDate ? 'Follow-up saved' : 'Save follow-up')
       : !followUpDraft ? 'Remove follow-up' : followUpDate ? 'Update follow-up' : 'Save follow-up';
   const fmtDate = d => new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  const joinable = canJoinMeeting(session);
   const startLabel = starting
     ? 'Starting…'
-    : approved
-      ? 'Open Google Meet'
-      : session.transcriptText && session.status !== 'active'
-        ? 'Resume session'
-        : session.endedAt
-          ? 'Rejoin & restart scribe'
-          : session.status === 'active' ? 'Join Google Meet' : 'Start session';
+    : session.status === 'active' ? 'Join Google Meet' : 'Start session';
 
   return (
     <AppShell>
@@ -536,7 +522,7 @@ export default function SessionPage() {
                 </div>
               </div>
 
-              {session.meetingUrl ? (
+              {joinable ? (
                 <div className="mt-5 flex flex-wrap gap-2">
                   <button
                     type="button"
@@ -558,9 +544,13 @@ export default function SessionPage() {
                     </button>
                   )}
                 </div>
-              ) : (
+              ) : !session.meetingUrl ? (
                 <p className="mt-5 text-sm text-[#bdb8ac]">
                   No Google Meet link for this session. Connect Google Calendar in your profile to create links for new bookings.
+                </p>
+              ) : (
+                <p className="mt-5 text-sm text-[#bdb8ac]">
+                  This consultation is finished, so the meeting can no longer be joined.
                 </p>
               )}
             </div>
@@ -594,7 +584,6 @@ export default function SessionPage() {
             ) : session.transcriptText ? (
               <p className="text-sm text-muted">
                 The consultation was recorded and transcribed. Review the transcript and the AI summary below.
-                If the consultation continues, <strong>Resume session</strong> adds to it until you approve the summary.
               </p>
             ) : session.endedAt ? (
               <p className="text-sm text-muted">
@@ -684,6 +673,8 @@ export default function SessionPage() {
                       rows={3}
                       className="form-area"
                       style={{ minHeight: 96 }}
+                      readOnly={approved}
+                      disabled={approved}
                     />
                   </div>
                 ))}

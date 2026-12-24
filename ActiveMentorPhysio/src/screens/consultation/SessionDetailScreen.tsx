@@ -17,6 +17,7 @@ import { RouteProp } from '@react-navigation/native';
 import { getSession } from '../../services/sessionService';
 import { useAppStore } from '../../stores/appStore';
 import { exerciseDisplayName } from '../../utils/exerciseLabels';
+import { canJoinMeeting } from '../../utils/sessionJoin';
 
 type Props = {
   navigation: NativeStackNavigationProp<any>;
@@ -267,7 +268,7 @@ export default function SessionDetailScreen({ navigation, route }: Props) {
           </View>
         ) : null}
 
-        {session.meetingUrl && (session.status === 'pending' || session.status === 'active') ? (
+        {canJoinMeeting(session) ? (
           <TouchableOpacity
             style={s.joinBtn}
             onPress={() =>

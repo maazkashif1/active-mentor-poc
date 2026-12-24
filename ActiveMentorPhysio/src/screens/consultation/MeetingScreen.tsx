@@ -15,6 +15,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RouteProp } from '@react-navigation/native';
 import api from '../../config/api';
+import { getSession } from '../../services/sessionService';
+import { canJoinMeeting } from '../../utils/sessionJoin';
 
 type Props = {
   navigation: NativeStackNavigationProp<any>;
@@ -40,6 +42,14 @@ export default function MeetingScreen({ navigation, route }: Props) {
     route.params as { sessionId?: string; meetingUrl: string; physioName?: string; slotDate?: string; slotTime?: string };
 
   async function openMeet() {
+    if (sessionId) {
+      const current = await getSession(sessionId).catch(() => null);
+      if (current && !canJoinMeeting(current)) {
+        Alert.alert('Session finished', 'This meeting can no longer be joined.');
+        navigation.goBack();
+        return;
+      }
+    }
     const canOpen = await Linking.canOpenURL(meetingUrl).catch(() => false);
     if (!canOpen) {
       Alert.alert('Cannot open link', 'Could not open Google Meet. Check your internet connection.');

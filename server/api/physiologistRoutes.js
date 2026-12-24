@@ -292,6 +292,9 @@ router.patch('/sessions/:id/approve', verifyToken, async (req, res) => {
     const { approvedSummary } = req.body;
     const existing = await Session.findOne({ _id: req.params.id, physiologistId: req.user.id }).select('status recallStatus');
     if (!existing) return res.status(404).json({ message: 'Session not found' });
+    if (existing.status === 'approved') {
+      return res.status(409).json({ message: 'This summary is already approved and can no longer be edited.' });
+    }
     if (existing.status === 'active' && IN_PROGRESS_STATUSES.includes(existing.recallStatus)) {
       return res.status(409).json({ message: 'The consultation is still being recorded or processed. End the session and wait for the summary before approving.' });
     }
