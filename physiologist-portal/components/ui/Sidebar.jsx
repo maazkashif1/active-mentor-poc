@@ -12,7 +12,7 @@ import { disconnectSocket } from '../../lib/socket';
 
 const LINKS = [
   { href: '/dashboard', label: 'Dashboard', icon: GridIcon },
-  { href: '/appointments', label: 'Appointments', icon: CalendarIcon },
+  { href: '/appointments', label: 'Appointments', icon: CalendarIcon, also: '/sessions/' },
   { href: '/patients', label: 'Patients', icon: UsersIcon },
   { href: '/messages', label: 'Messages', icon: MessageIcon },
   { href: '/availability', label: 'Availability', icon: ClockIcon },
@@ -23,12 +23,12 @@ function subscribeName(onStoreChange) {
   return () => window.removeEventListener('storage', onStoreChange);
 }
 
-export default function Sidebar() {
+export function SidebarContent() {
   const path = usePathname();
   const name = useSyncExternalStore(subscribeName, getUserName, () => '');
 
   return (
-    <aside className="sidebar">
+    <>
       <Link href="/dashboard" aria-label="Active Mentor home">
         <Image src={logoImg} alt="Active Mentor" className="logo-img" priority />
       </Link>
@@ -36,7 +36,7 @@ export default function Sidebar() {
       <nav className="side-nav" aria-label="Portal">
         {LINKS.map((link) => {
           const Icon = link.icon;
-          const active = path === link.href || path.startsWith(`${link.href}/`);
+          const active = path === link.href || path.startsWith(`${link.href}/`) || (link.also && path.startsWith(link.also));
           return (
             <Link
               key={link.href}
@@ -75,6 +75,14 @@ export default function Sidebar() {
           </button>
         </div>
       </div>
+    </>
+  );
+}
+
+export default function Sidebar() {
+  return (
+    <aside className="sidebar sidebar-desktop">
+      <SidebarContent />
     </aside>
   );
 }

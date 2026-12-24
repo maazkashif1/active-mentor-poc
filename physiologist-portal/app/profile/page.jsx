@@ -335,7 +335,7 @@ export default function ProfilePage() {
             {error ? <ErrorState message={error} /> : null}
             {success ? <p className="form-success" role="status">{success}</p> : null}
 
-            <button type="button" className="btn-copper" onClick={handleSave} disabled={saving} style={{ alignSelf: 'flex-start' }}>
+            <button type="button" className="btn-copper w-full sm:w-auto sm:self-start" onClick={handleSave} disabled={saving}>
               {saving ? 'Saving…' : 'Save changes'}
             </button>
           </div>

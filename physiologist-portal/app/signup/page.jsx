@@ -170,9 +170,10 @@ function StepEducation({ education, onAdd, onRemove, onChange, onBack, onSubmit,
       {education.map((entry, i) => (
         <div key={i} className="rounded-lg border border-white/10 p-4 space-y-3 relative">
           <button type="button" onClick={() => onRemove(i)}
-            className="absolute top-3 right-3 text-white/20 hover:text-red-400 text-lg leading-none">×</button>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="col-span-2">
+            aria-label={`Remove credential ${i + 1}`}
+            className="absolute top-0 right-0 flex h-10 w-10 items-center justify-center text-white/20 hover:text-red-400 text-lg leading-none">×</button>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div className="md:col-span-2">
               <label className="block text-xs text-white/40 mb-1">Degree / Certification</label>
               <input type="text" value={entry.degree} placeholder="e.g. Bachelor of Physiotherapy"
                 onChange={e => onChange(i, 'degree', e.target.value)}
@@ -195,7 +196,7 @@ function StepEducation({ education, onAdd, onRemove, onChange, onBack, onSubmit,
       ))}
 
       <button type="button" onClick={onAdd}
-        className="w-full py-2 rounded-lg border border-dashed border-white/20 text-white/40 hover:border-[#DA7235]/50 hover:text-[#DA7235] text-sm transition-colors">
+        className="w-full min-h-10 py-2 rounded-lg border border-dashed border-white/20 text-white/40 hover:border-[#DA7235]/50 hover:text-[#DA7235] text-sm transition-colors">
         + Add degree or certification
       </button>
 
@@ -301,13 +302,13 @@ export default function SignupPage() {
   };
 
   return (
-    <div className="flex flex-1 items-center justify-center min-h-screen py-12">
-      <div className="w-full max-w-md px-6">
+    <div className="flex flex-1 items-center justify-center min-h-dvh py-8 sm:py-12">
+      <div className="w-full max-w-md px-4 sm:px-6">
         <div className="mb-6 flex justify-center">
           <img src={logoImg.src} alt="Active Mentor" className="h-12 w-auto" />
         </div>
 
-        <div className="bg-white/[0.03] border border-white/8 rounded-2xl p-6">
+        <div className="bg-white/[0.03] border border-white/8 rounded-2xl p-4 sm:p-6">
           <StepIndicator current={step} />
 
           {step === 1 && (
@@ -342,7 +343,7 @@ export default function SignupPage() {
 
         <p className="text-center text-white/30 text-sm mt-4">
           Already have an account?{' '}
-          <Link href="/login" className="text-[#DA7235] hover:underline">Log in</Link>
+          <Link href="/login" className="inline-flex min-h-10 items-center text-[#DA7235] hover:underline lg:inline lg:min-h-0">Log in</Link>
         </p>
       </div>
     </div>

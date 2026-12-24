@@ -173,7 +173,7 @@ export default function DashboardPage() {
                     <EcgLine className="h-full w-full" />
                   </div>
                   <hr className="hero-divider" style={{ marginTop: 8 }} />
-                  <div className="hero-patient" style={{ flexWrap: 'nowrap' }}>
+                  <div className="hero-patient">
                     <Avatar name={nextSession.patientId?.name || 'Unknown patient'} />
                     <div className="min-w-0 flex-1">
                       <p className="hero-name truncate">{nextSession.patientId?.name || 'Unknown patient'}</p>
