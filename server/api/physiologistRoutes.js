@@ -4,14 +4,29 @@ const Session = require('../models/sessionModel');
 const Prescription = require('../models/prescriptionModel');
 const ExerciseResult = require('../models/exerciseResultModel');
 const verifyToken = require('../middleware/auth');
+const { isSlotOpenAndFuture } = require('../services/scheduleService');
+const { IN_PROGRESS_STATUSES } = require('../services/transcriptService');
+const { playbackFields } = require('../services/videoService');
 
 const router = express.Router();
+
+function openFutureSlots(availability = []) {
+  return (availability || [])
+    .filter(s => isSlotOpenAndFuture(s))
+    .sort((a, b) => (a.date === b.date ? a.time.localeCompare(b.time) : a.date.localeCompare(b.date)));
+}
 
 // List all physiologists (patient use)
 router.get('/all', verifyToken, async (req, res) => {
   try {
-    const physios = await User.find({ role: 'physiologist' }).select('name email specialty photo bio yearsExperience availability');
-    res.json(physios);
+    const physios = await User.find({ role: 'physiologist' })
+      .select('name email specialty photo bio yearsExperience education clinics availability');
+    // Trim availability to open future slots so list filters (e.g. Available Today) work
+    res.json(physios.map(p => {
+      const obj = p.toObject();
+      obj.availability = openFutureSlots(obj.availability);
+      return obj;
+    }));
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
@@ -22,7 +37,7 @@ router.get('/slots/:id', verifyToken, async (req, res) => {
   try {
     const physio = await User.findById(req.params.id).select('availability');
     if (!physio) return res.status(404).json({ message: 'Physiologist not found' });
-    res.json(physio.availability);
+    res.json(openFutureSlots(physio.availability));
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
@@ -91,12 +106,16 @@ router.get('/profile', verifyToken, async (req, res) => {
 // Update own profile
 router.patch('/profile', verifyToken, async (req, res) => {
   try {
-    const { name, specialty, specialization, yearsExperience, bio, education } = req.body;
-    const user = await User.findByIdAndUpdate(
-      req.user.id,
-      { name, specialty: specialty || specialization, yearsExperience, bio, education },
-      { new: true },
-    ).select('-password');
+    const { name, specialty, specialization, yearsExperience, bio, education, photo, clinics } = req.body;
+    const update = {};
+    if (name != null) update.name = name;
+    if (specialty != null || specialization != null) update.specialty = specialty || specialization || '';
+    if (yearsExperience !== undefined) update.yearsExperience = yearsExperience;
+    if (bio != null) update.bio = bio;
+    if (education != null) update.education = education;
+    if (photo != null) update.photo = photo;
+    if (clinics != null) update.clinics = clinics;
+    const user = await User.findByIdAndUpdate(req.user.id, update, { new: true }).select('-password');
     res.json({ user });
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -186,6 +205,72 @@ router.get('/activity', verifyToken, async (req, res) => {
   }
 });
 
+// Exercise metrics for one patient (portal Patients page): every prescription this physio
+// issued with all of its attempts, per-prescription stats and patient-level totals.
+const avg = arr => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null);
+const round = n => (n == null ? null : Math.round(n));
+const dayKey = d => new Date(d).toISOString().slice(0, 10);
+
+router.get('/patients/:patientId/exercise', verifyToken, async (req, res) => {
+  try {
+    if (req.user.role !== 'physiologist') return res.status(403).json({ message: 'Forbidden' });
+    const prescriptions = await Prescription.find({ physiologistId: req.user.id, patientId: req.params.patientId })
+      .populate('sessionId', 'slotDate slotTime status')
+      .sort({ createdAt: -1 });
+    const results = await ExerciseResult.find({ prescriptionId: { $in: prescriptions.map(p => p._id) } })
+      .sort({ createdAt: -1 });
+
+    const bySession = new Set(); // latest prescription per session = the current plan
+    const items = prescriptions.map((p) => {
+      const sid = String(p.sessionId?._id || p.sessionId);
+      const current = !bySession.has(sid);
+      bySession.add(sid);
+      const rs = results.filter(r => String(r.prescriptionId) === String(p._id));
+      const rom = rs.map(r => r.analysis?.romPercent).filter(v => v != null);
+      const cons = rs.map(r => r.analysis?.consistency).filter(v => v != null);
+      return {
+        prescription: p,
+        current,
+        stats: {
+          attempts: rs.length,
+          totalReps: rs.reduce((s, r) => s + (r.reps || 0), 0),
+          avgScore: round(avg(rs.map(r => r.score || 0))),
+          bestScore: rs.length ? Math.max(...rs.map(r => r.score || 0)) : null,
+          avgROM: round(avg(rom)),
+          bestROM: rom.length ? round(Math.max(...rom)) : null,
+          avgConsistency: round(avg(cons)),
+          assistedPercent: round(avg(rs.map(r => r.analysis?.assistedPercent).filter(v => v != null))),
+          lastAttemptAt: rs[0]?.createdAt || null,
+        },
+        results: rs,
+      };
+    })
+      // Hide superseded duplicates that were never used; keep anything with attempts.
+      .filter(i => i.current || i.stats.attempts > 0);
+
+    // Fresh, browser-safe playback links (stored presigned URLs expire after 7 days).
+    for (const i of items) i.results = await Promise.all(i.results.map(playbackFields));
+
+    const allRom = results.map(r => r.analysis?.romPercent).filter(v => v != null);
+    const days = new Set(results.map(r => dayKey(r.createdAt)));
+    const since14 = Date.now() - 14 * 86400000;
+    res.json({
+      overall: {
+        plans: items.filter(i => i.current).length,
+        attempts: results.length,
+        totalReps: results.reduce((s, r) => s + (r.reps || 0), 0),
+        avgScore: round(avg(results.map(r => r.score || 0))),
+        avgROM: round(avg(allRom)),
+        activeDays14: [...days].filter(d => new Date(d).getTime() >= since14 - 86400000).length,
+        lastAttemptAt: results[0]?.createdAt || null,
+      },
+      prescriptions: items,
+    });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
 // Session history for a specific patient with this physio
 router.get('/patient-sessions/:patientId', verifyToken, async (req, res) => {
   try {
@@ -205,6 +290,11 @@ router.patch('/sessions/:id/approve', verifyToken, async (req, res) => {
   try {
     if (req.user.role !== 'physiologist') return res.status(403).json({ message: 'Forbidden' });
     const { approvedSummary } = req.body;
+    const existing = await Session.findOne({ _id: req.params.id, physiologistId: req.user.id }).select('status recallStatus');
+    if (!existing) return res.status(404).json({ message: 'Session not found' });
+    if (existing.status === 'active' && IN_PROGRESS_STATUSES.includes(existing.recallStatus)) {
+      return res.status(409).json({ message: 'The consultation is still being recorded or processed. End the session and wait for the summary before approving.' });
+    }
     const session = await Session.findOneAndUpdate(
       { _id: req.params.id, physiologistId: req.user.id },
       { status: 'approved', approvedSummary },

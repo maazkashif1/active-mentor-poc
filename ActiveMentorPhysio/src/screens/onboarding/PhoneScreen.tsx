@@ -31,7 +31,10 @@ export default function PhoneScreen({ navigation }: Props) {
     try {
       const res = await api.post('/auth/send-otp', { email });
       console.log('[PhoneScreen] send-otp ✓', res.data);
-      navigation.navigate('OTP', { email, devCode: res.data.devCode });
+      navigation.navigate('OTP', {
+        email,
+        ...(__DEV__ && res.data?.devCode ? { devCode: res.data.devCode } : {}),
+      });
     } catch (e: any) {
       console.log('[PhoneScreen] send-otp ✗', e?.response?.status, e?.response?.data);
       setError(e?.response?.data?.message || 'Could not send code. Try again.');
@@ -52,6 +55,7 @@ export default function PhoneScreen({ navigation }: Props) {
             title="Let's get you set up"
             subtitle="We'll send a 6-digit code to your email to verify it's you."
             onBack={() => navigation.goBack()}
+            progress={{ current: 1, total: 3 }}
           />
           <View style={s.form}>
             <Text style={s.inputLabel}>Email Address</Text>

@@ -1,7 +1,14 @@
 import React, { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { View, Text, StyleSheet, LayoutChangeEvent } from 'react-native';
+import { View, Text, StyleSheet, LayoutChangeEvent, Platform } from 'react-native';
 import {
-  Camera, useCameraDevice, useCameraPermission, useFrameOutput, HybridFrameConverter,
+  Camera,
+  useCameraDevice,
+  useCameraPermission,
+  useFrameOutput,
+  useVideoOutput,
+  HybridFrameConverter,
+  CommonResolutions,
+  type Recorder,
 } from 'react-native-vision-camera';
 import { useTensorflowModel } from 'react-native-fast-tflite';
 import { runOnJS } from 'react-native-worklets';
@@ -74,7 +81,8 @@ const Live = React.forwardRef<MultiPoseCameraHandle, any>(
   const [angles, setAngles] = useState<Angle[]>([]);
   const [assistedNow, setAssistedNow] = useState(false);
   const dims = useRef({ w: 0, h: 0 });
-  const cameraRef = useRef<Camera>(null);
+  const recorderRef = useRef<Recorder | null>(null);
+  const startingRef = useRef(false);
 
   const tracks = useRef<Track[]>([]);
   const nextId = useRef(0);
@@ -82,15 +90,60 @@ const Live = React.forwardRef<MultiPoseCameraHandle, any>(
   const primaryAnchor = useRef<{ x: number; y: number } | null>(null);
   const tap = useRef<{ x: number; y: number } | null>(null);
 
+  // Vision Camera v5: recording lives on a VideoOutput Recorder, not CameraRef
+  // 720p, ~2.5 Mbps: plenty for reviewing form, and small enough to upload on mobile data.
+  const videoOutput = useVideoOutput({
+    targetResolution: CommonResolutions.HD_16_9,
+    targetBitRate: 2_500_000,
+    enableAudio: false,
+    fileType: 'mp4',
+  });
+
   useImperativeHandle(ref, () => ({
     startRecording: (opts) => {
-      cameraRef.current?.startRecording({
-        onRecordingFinished: (video) => opts.onRecordingFinished(video.path),
-        onRecordingError: opts.onRecordingError,
-      });
+      if (startingRef.current || recorderRef.current?.isRecording) return;
+      startingRef.current = true;
+      (async () => {
+        try {
+          // iOS defaults to HEVC, which many browsers can't play. Record H.264 so physios
+          // can watch it anywhere (the server also converts anything that isn't H.264).
+          // Android (CameraX) already records H.264.
+          if (Platform.OS === 'ios') {
+            try {
+              if (videoOutput.getSupportedVideoCodecs().includes('h264')) {
+                await videoOutput.setOutputSettings({ codec: 'h264' });
+              }
+            } catch {
+              // not fatal — the server-side conversion covers it
+            }
+          }
+          const recorder = await videoOutput.createRecorder({});
+          recorderRef.current = recorder;
+          await recorder.startRecording(
+            (filePath) => {
+              recorderRef.current = null;
+              startingRef.current = false;
+              opts.onRecordingFinished(filePath);
+            },
+            (error) => {
+              recorderRef.current = null;
+              startingRef.current = false;
+              opts.onRecordingError(error);
+            },
+          );
+        } catch (e) {
+          recorderRef.current = null;
+          startingRef.current = false;
+          opts.onRecordingError(e);
+        }
+      })();
     },
-    stopRecording: () => cameraRef.current?.stopRecording() ?? Promise.resolve(),
-  }));
+    stopRecording: async () => {
+      const recorder = recorderRef.current;
+      if (!recorder?.isRecording) return;
+      await recorder.stopRecording();
+    },
+  }), [videoOutput]);
 
   const activeTriplets: [number, number, number][] =
     side === 'left' ? [def.left] : side === 'right' ? [def.right] : [def.left, def.right];
@@ -192,7 +245,7 @@ const Live = React.forwardRef<MultiPoseCameraHandle, any>(
     onFrame(g);
     setAssistedNow(g.assisted);
     setAngles(angleList);
-    setPersons(next.map(t => ({ kps: t.kps, color: t.id === ptid ? '#EC9F05' : '#2196F3', primary: t.id === ptid })));
+    setPersons(next.map(t => ({ kps: t.kps, color: t.id === ptid ? '#333333' : '#8a9bb0', primary: t.id === ptid })));
   }, [def, side, effort, rest, floor, assistRatio, onFrame]);
 
   const frameOutput = useFrameOutput({
@@ -225,15 +278,13 @@ const Live = React.forwardRef<MultiPoseCameraHandle, any>(
   const cameraEl = React.useMemo(
     () => (
       <Camera
-        ref={cameraRef}
         style={StyleSheet.absoluteFill}
         device={device}
         isActive={isActive}
-        video
-        outputs={[frameOutput]}
+        outputs={[frameOutput, videoOutput]}
       />
     ),
-    [device, isActive, frameOutput],
+    [device, isActive, frameOutput, videoOutput],
   );
 
   return (
@@ -286,13 +337,13 @@ function Bone({ a, b, color }: { a: KPt; b: KPt; color: string }) {
 
 const Center = ({ children }: any) => <View style={s.center}>{children}</View>;
 const s = StyleSheet.create({
-  center: { flex: 1, backgroundColor: '#000', justifyContent: 'center', alignItems: 'center', padding: 24 },
-  txt: { color: '#ccc', fontSize: 15, textAlign: 'center' },
+  center: { flex: 1, backgroundColor: '#fff', justifyContent: 'center', alignItems: 'center', padding: 24 },
+  txt: { color: 'rgba(51,51,51,0.55)', fontSize: 15, textAlign: 'center' },
   dot: { position: 'absolute', width: 9, height: 9, borderRadius: 5, marginLeft: -4.5, marginTop: -4.5, borderWidth: 1, borderColor: '#fff' },
-  tag: { position: 'absolute', backgroundColor: '#EC9F05', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },
-  tagText: { color: '#000', fontSize: 12, fontWeight: 'bold' },
-  angleTag: { position: 'absolute', backgroundColor: 'rgba(0,0,0,0.65)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },
-  angleText: { color: '#EC9F05', fontSize: 16, fontWeight: 'bold' },
-  assistBanner: { position: 'absolute', top: 120, alignSelf: 'center', backgroundColor: '#2196F3', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 16 },
-  assistText: { color: '#fff', fontSize: 15, fontWeight: 'bold', letterSpacing: 1 },
+  tag: { position: 'absolute', backgroundColor: '#e0e7ef', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },
+  tagText: { color: '#333333', fontSize: 12, fontWeight: '600' },
+  angleTag: { position: 'absolute', backgroundColor: 'rgba(255,255,255,0.92)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },
+  angleText: { color: '#333333', fontSize: 16, fontWeight: '600' },
+  assistBanner: { position: 'absolute', top: 120, alignSelf: 'center', backgroundColor: '#e0e7ef', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 16 },
+  assistText: { color: '#333333', fontSize: 15, fontWeight: '600', letterSpacing: 1 },
 });

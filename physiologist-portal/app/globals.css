@@ -1767,90 +1767,83 @@ html:has(.nav-drawer[open]) { overflow: hidden; }
   }
 }
 
-/* Session review */
-.back-link {
+/* ── Messages / live chat ─────────────────────────────────────────────────── */
+.chat-unread {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #333;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  margin: 0 0 10px;
+  justify-content: center;
 }
-
-.detail-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-}
-
-@media (min-width: 1040px) {
-  .detail-layout { grid-template-columns: minmax(0, 1fr) 340px; }
-}
-
-.detail-notes {
-  display: grid;
-  gap: 12px;
-  margin: 18px 0 0;
-  padding-top: 16px;
-  border-top: 1px solid var(--hairline);
-}
-
-.detail-notes dd {
-  margin: 2px 0 0;
-  overflow-wrap: anywhere;
-}
-
-.transcript {
-  margin: 12px 0 0;
-  font-size: 14px;
-  line-height: 1.6;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.form-area.is-short { min-height: 92px; }
-
-.exercise-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
-  gap: 8px;
-}
-
-.exercise-pick {
+.chat-panel { display: flex; flex-direction: column; min-height: 560px; }
+.chat-shell { display: flex; flex-direction: column; height: 100%; min-height: 520px; gap: 12px; }
+.chat-head { display: flex; align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid rgba(51,51,51,0.08); }
+.chat-title { font-size: 1.15rem; font-weight: 600; color: #333; margin: 0; }
+.chat-stream {
+  flex: 1;
+  overflow-y: auto;
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
+  flex-direction: column;
   gap: 8px;
-  padding: 12px;
+  padding: 8px 2px 12px;
+  max-height: 420px;
+}
+.chat-empty { color: rgba(51,51,51,0.45); font-size: 0.9rem; text-align: center; margin: 48px 12px; }
+.chat-bubble-row { display: flex; justify-content: flex-start; }
+.chat-bubble-row.mine { justify-content: flex-end; }
+.chat-bubble {
+  max-width: 78%;
+  background: #f3f5f8;
   border-radius: 14px;
-  border: 1px solid var(--hairline);
-  background: rgba(255, 255, 255, 0.55);
-  color: inherit;
+  padding: 10px 12px;
+}
+.chat-bubble.mine { background: #e0e7ef; }
+.chat-bubble p { margin: 0; font-size: 0.92rem; line-height: 1.45; color: #333; white-space: pre-wrap; }
+.chat-bubble time {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.7rem;
+  color: rgba(51,51,51,0.4);
+  text-align: right;
+}
+.chat-composer {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+  border-top: 1px solid rgba(51,51,51,0.08);
+  padding-top: 12px;
+}
+.chat-composer textarea {
+  flex: 1;
+  resize: none;
+  border: none;
+  border-radius: 14px;
+  background: #f7f8fb;
+  padding: 12px 14px;
   font: inherit;
-  text-align: left;
+  color: #333;
+  min-height: 48px;
+}
+.chat-composer textarea:focus { outline: 2px solid #e0e7ef; }
+.chat-send {
+  border: none;
+  border-radius: 14px;
+  background: #e0e7ef;
+  color: #333;
+  font-weight: 600;
+  padding: 12px 18px;
   cursor: pointer;
 }
-
-.exercise-pick[aria-pressed="true"] {
-  background: var(--copper-soft);
-  border-color: var(--copper);
-}
-
-.exercise-pick:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.exercise-sub {
-  display: block;
-  color: var(--muted);
-  font-size: 13px;
-}
+.chat-send:disabled { opacity: 0.4; cursor: not-allowed; }
+.chat-send:not(:disabled):hover { filter: brightness(0.97); }
 
 .chip-pick:disabled { opacity: 0.5; cursor: not-allowed; }
-
-.banner-sage { background: var(--sage-tint); color: var(--sage); }
-.banner-rose { background: var(--rose-tint); color: var(--rose); }
-.stack > .banner { margin-bottom: 0; }
 
 /* Long values wrap or shrink instead of widening the page */
 .side-profile-link > span:last-child,
@@ -1867,11 +1860,14 @@ html:has(.nav-drawer[open]) { overflow: hidden; }
 .hero-name,
 .hero-program,
 .session-title,
+.chat-bubble p,
+.glass-card li p,
 .banner p {
   overflow-wrap: anywhere;
 }
 
 .profile-id .session-sub,
+.queue-row .session-sub,
 .activity-row .session-sub {
   white-space: normal;
   overflow-wrap: anywhere;
@@ -1885,6 +1881,10 @@ html:has(.nav-drawer[open]) { overflow: hidden; }
 .activity-row > .label-muted {
   flex-shrink: 0;
   white-space: nowrap;
+}
+
+@media (min-width: 640px) {
+  .hero-patient { flex-wrap: nowrap; }
 }
 
 /* Calendar: numbers and dots only when seven columns get narrow */
@@ -2097,8 +2097,7 @@ html:has(.nav-drawer[open]) { overflow: hidden; }
     margin-block: -10px;
   }
 
-  .data-table .link-copper,
-  .back-link { margin-block: 0; }
+  .data-table .link-copper { margin-block: 0; }
 
   .day-dot,
   .icon-btn {
@@ -2119,6 +2118,7 @@ html:has(.nav-drawer[open]) { overflow: hidden; }
   .search input,
   .form-field,
   .form-area,
+  .chat-composer textarea,
   .time-field input { font-size: 16px; }
 }
 

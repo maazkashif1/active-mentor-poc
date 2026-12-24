@@ -21,6 +21,7 @@ import SignUpScreen from '../screens/auth/SignUpScreen';
 
 // Main app
 import BookingScreen from '../screens/consultation/BookingScreen';
+import DoctorProfileScreen from '../screens/consultation/DoctorProfileScreen';
 import ConsultHistoryScreen from '../screens/consultation/ConsultHistoryScreen';
 import SessionDetailScreen from '../screens/consultation/SessionDetailScreen';
 import MeetingScreen from '../screens/consultation/MeetingScreen';
@@ -29,6 +30,7 @@ import ExerciseMenuScreen from '../screens/exercise/ExerciseMenuScreen';
 import ExerciseScreen from '../screens/exercise/ExerciseScreen';
 import ExerciseSummaryScreen from '../screens/exercise/ExerciseSummaryScreen';
 import ProfileScreen from '../screens/profile/ProfileScreen';
+import ChatScreen from '../screens/consultation/ChatScreen';
 
 // ── Auth context ──────────────────────────────────────────────────────────────
 type AuthCtx = { signIn: (user?: any) => void; signOut: () => void };
@@ -66,6 +68,7 @@ export default function RootNavigator() {
               <Stack.Screen name="NewHome" component={NewHomeScreen}
                 options={{ gestureEnabled: false, animation: 'fade' }} />
               <Stack.Screen name="Booking" component={BookingScreen} />
+              <Stack.Screen name="DoctorProfile" component={DoctorProfileScreen} />
               <Stack.Screen name="ConsultHistory" component={ConsultHistoryScreen} />
               <Stack.Screen name="SessionDetail" component={SessionDetailScreen} />
               <Stack.Screen name="Meeting" component={MeetingScreen}
@@ -77,6 +80,7 @@ export default function RootNavigator() {
               <Stack.Screen name="ExerciseSummary" component={ExerciseSummaryScreen}
                 options={{ gestureEnabled: false }} />
               <Stack.Screen name="Profile" component={ProfileScreen} />
+              <Stack.Screen name="Chat" component={ChatScreen} />
               <Stack.Screen name="CareArea" component={CareAreaScreen} />
               <Stack.Screen name="KneeIntake" component={KneeIntakeScreen} />
               <Stack.Screen name="SafetyCheck" component={SafetyCheckScreen} />
